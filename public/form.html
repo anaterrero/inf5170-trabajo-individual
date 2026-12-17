@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INF5170-1 · Formulario Multipágina</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 740px; margin: 30px auto; padding: 20px; }
+    .step { display: none; border: 1px solid #ccc; padding: 16px; border-radius: 6px; margin-bottom: 16px; }
+    .step.active { display: block; }
+    input, select, textarea { width: 100%; padding: 8px; margin: 6px 0 12px; box-sizing: border-box; }
+    .nav-actions { display: flex; gap: 10px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <a href="/dashboard.html">← Volver al Menú Dinámico</a>
+  <h2>Formulario Multipágina · Guardado en Base de Datos</h2>
+
+  <div id="paso1" class="step active">
+    <h3>Página 1 de 3: Datos Personales</h3>
+    <label for="nombre_completo">Nombre completo</label>
+    <input type="text" id="nombre_completo" required />
+
+    <label for="correo">Correo electrónico</label>
+    <input type="email" id="correo" required />
+  </div>
+
+  <div id="paso2" class="step">
+    <h3>Página 2 de 3: Datos Académicos</h3>
+    <label for="programa_academico">Programa o carrera</label>
+    <input type="text" id="programa_academico" required />
+
+    <label for="modalidad">Modalidad</label>
+    <select id="modalidad">
+      <option value="Presencial">Presencial</option>
+      <option value="Virtual">Virtual</option>
+      <option value="Semipresencial">Semipresencial</option>
+    </select>
+  </div>
+
+  <div id="paso3" class="step">
+    <h3>Página 3 de 3: Confirmación y Observaciones</h3>
+    <label for="observaciones">Observaciones</label>
+    <textarea id="observaciones" rows="3"></textarea>
+    <div id="resumen"></div>
+  </div>
+
+  <div class="nav-actions">
+    <button type="button" id="btnPrev">Anterior</button>
+    <button type="button" id="btnNext">Siguiente</button>
+    <button type="button" id="btnGuardar" style="display: none;">Guardar en Base de Datos</button>
+  </div>
+
+  <p id="estadoGuardado"></p>
+
+  <h3>Registros almacenados en la base de datos</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nombre</th>
+        <th>Correo</th>
+        <th>Programa</th>
+        <th>Modalidad</th>
+      </tr>
+    </thead>
+    <tbody id="tablaRegistros"></tbody>
+  </table>
+
+  <script>
+    const user = JSON.parse(sessionStorage.getItem('usuario5170') || 'null');
+    if (!user) {
+      window.location.href = '/index.html';
+    }
+
+    let pasoActual = 1;
+    const totalPasos = 3;
+
+    function actualizarVistaPasos() {
+      for (let i = 1; i <= totalPasos; i++) {
+        document.getElementById(`paso${i}`).classList.toggle('active', i === pasoActual);
+      }
+      document.getElementById('btnPrev').style.display = pasoActual > 1 ? 'inline-block' : 'none';
+      document.getElementById('btnNext').style.display = pasoActual < totalPasos ? 'inline-block' : 'none';
+      document.getElementById('btnGuardar').style.display = pasoActual === totalPasos ? 'inline-block' : 'none';
+
+      if (pasoActual === 3) {
+        const nombre = document.getElementById('nombre_completo').value;
+        const correo = document.getElementById('correo').value;
+        const programa = document.getElementById('programa_academico').value;
+        const modalidad = document.getElementById('modalidad').value;
+        document.getElementById('resumen').innerHTML = `
+          <p><strong>Resumen:</strong> ${nombre} — ${correo} (${programa}, ${modalidad})</p>
+        `;
+      }
+    }
+
+    document.getElementById('btnNext').addEventListener('click', () => {
+      if (pasoActual < totalPasos) {
+        pasoActual++;
+        actualizarVistaPasos();
+      }
+    });
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      if (pasoActual > 1) {
+        pasoActual--;
+        actualizarVistaPasos();
+      }
+    });
+
+    async function cargarRegistros() {
+      const res = await fetch('/api/solicitudes');
+      const data = await res.json();
+      const tbody = document.getElementById('tablaRegistros');
+      tbody.innerHTML = '';
+
+      (data.data || []).forEach((row) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.id}</td>
+          <td>${row.nombre_completo}</td>
+          <td>${row.correo}</td>
+          <td>${row.programa_academico}</td>
+          <td>${row.modalidad}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('btnGuardar').addEventListener('click', async () => {
+      const payload = {
+        usuario_id: user ? user.id : null,
+        nombre_completo: document.getElementById('nombre_completo').value.trim(),
+        correo: document.getElementById('correo').value.trim(),
+        programa_academico: document.getElementById('programa_academico').value.trim(),
+        modalidad: document.getElementById('modalidad').value,
+        observaciones: document.getElementById('observaciones').value.trim()
+      };
+
+      const res = await fetch('/api/solicitudes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('estadoGuardado').textContent = data.message;
+
+      if (data.ok) {
+        cargarRegistros();
+      }
+    });
+
+    actualizarVistaPasos();
+    cargarRegistros();
+  </script>
+</body>
+</html>

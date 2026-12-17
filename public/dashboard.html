@@ -1,0 +1,108 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INF5170-1 · Menú Dinámico</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 20px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .menu-grid { display: grid; gap: 12px; margin-bottom: 24px; }
+    .card { border: 1px solid #ccc; padding: 14px; border-radius: 6px; }
+    .panel { border: 1px solid #999; padding: 18px; border-radius: 6px; background: #fafafa; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h2>Menú Dinámico · INF5170-1</h2>
+      <span id="bienvenida"></span>
+    </div>
+    <button type="button" id="logoutBtn">Cerrar sesión</button>
+  </div>
+
+  <div id="menuContainer" class="menu-grid"></div>
+  <div id="visorEjercicio" class="panel">Selecciona una opción del menú dinámico para interactuar.</div>
+
+  <script>
+    const user = JSON.parse(sessionStorage.getItem('usuario5170') || 'null');
+    if (!user) {
+      window.location.href = '/index.html';
+    } else {
+      document.getElementById('bienvenida').textContent = `Usuario activo: ${user.nombre} (${user.username})`;
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      sessionStorage.removeItem('usuario5170');
+      window.location.href = '/index.html';
+    });
+
+    function renderModulo(item) {
+      const visor = document.getElementById('visorEjercicio');
+
+      if (item.tipo === 'formulario') {
+        visor.innerHTML = `
+          <h3>${item.titulo}</h3>
+          <p>${item.descripcion}</p>
+          <a href="/form.html"><button type="button">Ir al Formulario Multipágina</button></a>
+        `;
+        return;
+      }
+
+      if (item.id === 'ejercicio-1') {
+        visor.innerHTML = `
+          <h3>${item.titulo}</h3>
+          <p>${item.descripcion}</p>
+          <input type="number" id="numA" placeholder="Número A" />
+          <input type="number" id="numB" placeholder="Número B" />
+          <button type="button" id="btnSumar">Sumar y Promediar</button>
+          <p id="resEj1"></p>
+        `;
+        document.getElementById('btnSumar').addEventListener('click', () => {
+          const a = Number(document.getElementById('numA').value || 0);
+          const b = Number(document.getElementById('numB').value || 0);
+          document.getElementById('resEj1').textContent = `Suma: ${a + b} | Promedio: ${(a + b) / 2}`;
+        });
+        return;
+      }
+
+      visor.innerHTML = `
+        <h3>${item.titulo}</h3>
+        <p>${item.descripcion}</p>
+        <input type="text" id="listaInput" placeholder="Ej: 10, 25, 30, 5" />
+        <button type="button" id="btnAnalizar">Analizar valores</button>
+        <p id="resEj2"></p>
+      `;
+      document.getElementById('btnAnalizar').addEventListener('click', () => {
+        const vals = document.getElementById('listaInput').value
+          .split(',')
+          .map(v => Number(v.trim()))
+          .filter(n => !Number.isNaN(n));
+        const max = vals.length ? Math.max(...vals) : 0;
+        document.getElementById('resEj2').textContent = `Cantidad: ${vals.length} | Máximo: ${max}`;
+      });
+    }
+
+    async function cargarMenu() {
+      const res = await fetch('/api/menu');
+      const data = await res.json();
+      const container = document.getElementById('menuContainer');
+      container.innerHTML = '';
+
+      data.items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          <strong>${item.titulo}</strong>
+          <p>${item.descripcion}</p>
+          <button type="button">Abrir</button>
+        `;
+        div.querySelector('button').addEventListener('click', () => renderModulo(item));
+        container.appendChild(div);
+      });
+    }
+
+    cargarMenu();
+  </script>
+</body>
+</html>
